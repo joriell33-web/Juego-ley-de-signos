@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SignosLab - Videojuego de Ley de Signos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Fredoka', sans-serif;
+        }
+        .token-positive {
+            background: radial-gradient(circle, #4ade80 0%, #22c55e 100%);
+            box-shadow: 0 4px 6px -1px rgba(34, 197, 94, 0.4);
+        }
+        .token-negative {
+            background: radial-gradient(circle, #f87171 0%, #ef4444 100%);
+            box-shadow: 0 4px 6px -1px rgba(239, 68, 68, 0.4);
+        }
+        .space-bg {
+            background: radial-gradient(circle at center, #1e1b4b 0%, #0f172a 100%);
+        }
+        .laser-glow {
+            box-shadow: 0 0 15px #6366f1;
+        }
+        /* Asteroid floating animation */
+        @keyframes float {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(3deg); }
+            100% { transform: translateY(0px) rotate(0deg); }
+        }
+        .floating-asteroid {
+            animation: float 4s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- HEADER / NAVIGATION -->
+    <header class="bg-slate-950 border-b border-slate-800 sticky top-0 z-40 shadow-md">
+        <div class="max-w-7-xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo -->
+                <div class="flex items-center space-x-2">
+                    <div class="bg-indigo-600 text-white p-2 rounded-xl shadow-lg shadow-indigo-500/30">
+                        <i data-lucide="rocket" class="w-6 h-6 animate-pulse"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">SignosLab</h1>
+                        <p class="text-[10px] text-slate-400 font-medium">Prof. Jorge Ajquí, PEM Matemática y Física</p>
+                    </div>
+                </div>
+
+                <!-- Tabs de Navegación -->
+                <nav class="flex space-x-1 sm:space-x-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
+                    <button onclick="switchTab('juego')" id="btn-juego" class="tab-btn px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-indigo-600 text-white shadow">
+                        <i data-lucide="gamepad-2" class="inline w-4 h-4 mr-1"></i> Jugar
+                    </button>
+                    <button onclick="switchTab('simulador')" id="btn-simulador" class="tab-btn px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">
+                        <i data-lucide="sliders" class="inline w-4 h-4 mr-1"></i> Simulador
+                    </button>
+                    <button onclick="switchTab('aprende')" id="btn-aprende" class="tab-btn px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">
+                        <i data-lucide="book-open" class="inline w-4 h-4 mr-1"></i> Aprender
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-grow max-w-5xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+        <!-- TAB: JUEGO (SPACE RESCUE) -->
+        <section id="tab-juego" class="space-y-6">
+            <!-- Game HUD / Dashboard -->
+            <div id="game-active-area" class="bg-slate-950 rounded-3xl border border-slate-800 p-4 sm:p-6 shadow-2xl space-bg relative overflow-hidden">
+                
+                <!-- Estrellas de fondo decorativas -->
+                <div class="absolute inset-0 bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none"></div>
+
+                <div class="relative z-10 flex flex-col md:flex-row justify-between items-center gap-4 border-b border-slate-800/80 pb-4 mb-6">
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-indigo-950/80 border border-indigo-500/30 p-2 rounded-xl text-indigo-400">
+                            <i data-lucide="shield-alert" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-lg text-white">Misión: Escudo de Signos</h2>
+                            <p class="text-xs text-indigo-300">¡Destruye los asteroides con la respuesta correcta!</p>
+                        </div>
+                    </div>
+
+                    <!-- Estadísticas del Juego -->
+                    <div class="flex items-center space-x-4 sm:space-x-6 text-sm">
+                        <div class="text-center bg-slate-900/80 border border-slate-800 px-3 py-1.5 rounded-xl">
+                            <span class="text-[10px] text-slate-400 block uppercase font-bold tracking-wider">Sector</span>
+                            <span id="sector-display" class="font-bold text-indigo-400">1: Nebulosa</span>
+                        </div>
+                        <div class="text-center bg-slate-900/80 border border-slate-800 px-3 py-1.5 rounded-xl">
+                            <span class="text-[10px] text-slate-400 block uppercase font-bold tracking-wider">Puntos</span>
+                            <span id="game-score" class="font-bold text-emerald-400">0</span>
+                        </div>
+                        <div class="text-center bg-slate-900/80 border border-slate-800 px-3 py-1.5 rounded-xl">
+                            <span class="text-[10px] text-slate-400 block uppercase font-bold tracking-wider">Racha 🔥</span>
+                            <span id="game-streak" class="font-bold text-orange-400">0</span>
+                        </div>
+                        <button onclick="toggleSound()" class="bg-slate-800 hover:bg-slate-700 p-2 rounded-xl transition-all" title="Alternar Sonido">
+                            <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4 text-slate-300"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PANTALLA PRINCIPAL DEL JUEGO -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Área de Vuelo/Acción (Izquierda/Centro) -->
+                    <div class="lg:col-span-2 bg-slate-900/50 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between min-h-[340px] relative overflow-hidden shadow-inner">
+                        
+                        <!-- Barra de Escudo de la Nave -->
+                        <div class="w-full">
+                            <div class="flex justify-between items-center text-xs mb-1.5 font-bold">
+                                <span class="text-slate-300 flex items-center"><i data-lucide="zap" class="w-3.5 h-3.5 mr-1 text-yellow-400 animate-pulse"></i> INTEGRIDAD DEL ESCUDO</span>
+                                <span id="shield-percent" class="text-emerald-400">100%</span>
+                            </div>
+                            <div class="w-full bg-slate-950 rounded-full h-3 border border-slate-800 p-0.5 overflow-hidden">
+                                <div id="shield-bar" class="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500 w-full"></div>
+                            </div>
+                        </div>
+
+                        <!-- Pantalla de Combate Activo / Alerta de Impacto -->
+                        <div class="flex flex-col items-center justify-center py-6 relative z-10 my-4">
+                            <!-- Nave Espacial vs Asteroide -->
+                            <div class="flex justify-between items-center w-full max-w-md px-6 relative h-28">
+                                <!-- Nave -->
+                                <div id="player-ship" class="relative transition-all duration-300 transform">
+                                    <div class="bg-gradient-to-r from-indigo-500 to-purple-500 p-3.5 rounded-2xl shadow-lg shadow-indigo-500/20 flex items-center justify-center">
+                                        <i data-lucide="rocket" class="w-10 h-10 text-white transform rotate-45"></i>
+                                    </div>
+                                    <!-- Propulsor -->
+                                    <div class="absolute -left-3 top-4 w-3 h-5 bg-orange-500 rounded-l-full animate-ping opacity-75"></div>
+                                </div>
+
+                                <!-- Rayo Láser (Oculto por defecto) -->
+                                <div id="laser-beam" class="absolute left-20 right-28 h-1 bg-indigo-400 rounded-full opacity-0 transition-opacity duration-150 laser-glow"></div>
+
+                                <!-- Asteroide con Operación -->
+                                <div id="asteroid-container" class="relative floating-asteroid transform transition-all duration-300">
+                                    <!-- Gráfico de Asteroide -->
+                                    <div class="bg-gradient-to-br from-slate-700 to-slate-800 border-2 border-slate-600 rounded-3xl p-4 shadow-xl text-center relative min-w-[120px] max-w-[180px] ring-4 ring-slate-800/50">
+                                        <div class="absolute -top-3 -right-3 bg-red-500/20 text-red-400 border border-red-500/30 text-[9px] font-black uppercase px-2 py-0.5 rounded-full animate-bounce">Peligro</div>
+                                        <span class="text-[10px] text-slate-400 font-bold block mb-1">Destruye:</span>
+                                        <span id="asteroid-problem" class="text-lg sm:text-xl font-extrabold text-white tracking-wider">(-5) - (-3)</span>
+                                    </div>
+                                    <div class="absolute -right-2 top-1/2 w-4 h-4 bg-orange-600 rounded-full animate-pulse blur-sm"></div>
+                                </div>
+                            </div>
+
+                            <!-- Barra de Tiempo Límite del Asteroide -->
+                            <div class="w-full max-w-xs mt-6">
+                                <div class="w-full bg-slate-950 rounded-full h-1 border border-slate-800 overflow-hidden">
+                                    <div id="timer-bar" class="bg-red-500 h-full w-full transition-all duration-100 linear"></div>
+                                </div>
+                                <span class="text-[9px] text-slate-500 text-center block mt-1">¡El asteroide se acerca! Elige rápido la respuesta</span>
+                            </div>
+                        </div>
+
+                        <!-- Teclado de Opciones de Energía (Botones de Respuesta) -->
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full mt-2">
+                            <button onclick="selectGameOption(0)" id="opt-0" class="game-opt bg-slate-950 hover:bg-indigo-900 border border-slate-800 hover:border-indigo-500 p-3 sm:p-4 rounded-xl text-center transition-all shadow text-lg font-black text-slate-100">0</button>
+                            <button onclick="selectGameOption(1)" id="opt-1" class="game-opt bg-slate-950 hover:bg-indigo-900 border border-slate-800 hover:border-indigo-500 p-3 sm:p-4 rounded-xl text-center transition-all shadow text-lg font-black text-slate-100">1</button>
+                            <button onclick="selectGameOption(2)" id="opt-2" class="game-opt bg-slate-950 hover:bg-indigo-900 border border-slate-800 hover:border-indigo-500 p-3 sm:p-4 rounded-xl text-center transition-all shadow text-lg font-black text-slate-100">2</button>
+                            <button onclick="selectGameOption(3)" id="opt-3" class="game-opt bg-slate-950 hover:bg-indigo-900 border border-slate-800 hover:border-indigo-500 p-3 sm:p-4 rounded-xl text-center transition-all shadow text-lg font-black text-slate-100">-2</button>
+                        </div>
+                    </div>
+
+                    <!-- Panel de Escudo Asistente: Par Cero (Derecha) -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-center border-b border-slate-800 pb-2 mb-4">
+                                <h3 class="font-bold text-sm text-indigo-400 flex items-center">
+                                    <i data-lucide="shield-question" class="w-4 h-4 mr-1.5"></i>
+                                    Escudo de Fichas (Soporte)
+                                </h3>
+                                <button onclick="toggleVisualHelper()" id="btn-helper" class="text-[10px] bg-slate-900 hover:bg-slate-800 border border-slate-800 text-indigo-300 font-bold px-2 py-1 rounded transition-all">
+                                    Mostrar Pista
+                                </button>
+                            </div>
+
+                            <p class="text-xs text-slate-400 mb-4 leading-relaxed">
+                                Si tienes dudas, mira cómo batallan los signos de esta operación en tiempo real.
+                            </p>
+
+                            <!-- Contenedor del Escudo Visual -->
+                            <div id="visual-helper-container" class="hidden space-y-4 bg-slate-900/60 p-3.5 rounded-xl border border-slate-800/80">
+                                <div>
+                                    <span class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Fichas de Carga del Término A</span>
+                                    <div id="game-helper-fichas-a" class="flex flex-wrap gap-1"></div>
+                                </div>
+                                <div class="border-t border-slate-800 pt-2">
+                                    <span class="text-[10px] text-slate-500 font-bold uppercase block mb-1">Fichas de Carga del Término B</span>
+                                    <div id="game-helper-fichas-b" class="flex flex-wrap gap-1"></div>
+                                </div>
+                                <div id="game-helper-desc" class="text-[11px] text-indigo-300 leading-snug"></div>
+                            </div>
+
+                            <!-- Mensajes de Estado del Radar -->
+                            <div id="radar-status" class="bg-indigo-950/20 border border-indigo-900/30 rounded-xl p-3 text-xs text-slate-300 flex items-start space-x-2 mt-4">
+                                <i data-lucide="radar" class="w-4 h-4 text-indigo-400 flex-shrink-0 animate-pulse mt-0.5"></i>
+                                <div>
+                                    <strong class="text-indigo-300 font-bold block mb-0.5">Diagnóstico del Radar:</strong>
+                                    <span id="radar-log">Radar listo. Escaneando anomalías en el Sector 1.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Botón para reinicio manual -->
+                        <div class="mt-6">
+                            <button onclick="startNewGameRound()" class="w-full bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-bold py-2 px-3 rounded-lg transition-all flex items-center justify-center space-x-1.5">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                                <span>Forzar Recarga de Asteroide</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pantallas de Fin de Partida / Victoria (Modales estilizados incrustados) -->
+            <div id="game-over-panel" class="hidden bg-slate-950 border-2 border-red-500/30 rounded-3xl p-6 sm:p-8 text-center max-w-lg mx-auto space-y-6 shadow-2xl relative z-30">
+                <div class="bg-red-500/10 text-red-400 p-4 rounded-full w-16 h-16 flex items-center justify-center mx-auto border border-red-500/20">
+                    <i data-lucide="skull" class="w-8 h-8"></i>
+                </div>
+                <div>
+                    <h3 class="text-2xl font-black text-red-500">¡MISIÓN TERMINADA!</h3>
+                    <p class="text-xs text-slate-400 mt-2">Los asteroides sobrepasaron tus defensas. ¡Buen intento!</p>
+                </div>
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 grid grid-cols-2 gap-2 text-sm font-semibold">
+                    <div>
+                        <span class="text-xs text-slate-500 block">Puntaje Logrado:</span>
+                        <span id="final-score" class="text-lg font-bold text-white">0</span>
+                    </div>
+                    <div>
+                        <span class="text-xs text-slate-500 block">Mayor Racha:</span>
+                        <span id="final-streak" class="text-lg font-bold text-orange-400">0</span>
+                    </div>
+                </div>
+
+                <!-- Formulario de Reporte Estudiantil -->
+                <div class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800 text-left space-y-3">
+                    <h4 class="text-xs font-bold text-indigo-400 uppercase tracking-wider flex items-center">
+                        <i data-lucide="clipboard-list" class="w-4 h-4 mr-1.5"></i> Registro de Reporte de Notas
+                    </h4>
+                    <p class="text-[11px] text-slate-400 leading-normal">
+                        Ingresa tus datos para generar tu diploma oficial descargable con código único de verificación. El envío a tu profesor es completamente opcional.
+                    </p>
+                    <div class="space-y-2.5">
+                        <div>
+                            <label class="text-[10px] text-slate-400 block font-bold mb-1">Nombre Completo del Estudiante:</label>
+                            <input type="text" id="student-name" placeholder="Ej: Juan Pérez Morales" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[10px] text-slate-400 block font-bold mb-1">Grado:</label>
+                                <select id="student-grade" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                                    <option value="Primero Básico">Primero Básico</option>
+                                    <option value="Segundo Básico">Segundo Básico</option>
+                                    <option value="Tercero Básico">Tercero Básico</option>
+                                    <option value="Cuarto Bachillerato">Cuarto Bachillerato</option>
+                                    <option value="Quinto Bachillerato">Quinto Bachillerato</option>
+                                    <option value="Otro">Otro Grado</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-400 block font-bold mb-1">Sección:</label>
+                                <input type="text" id="student-section" placeholder="Ej: A o B" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="generateOfficialCertificate()" class="w-full mt-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2.5 px-4 rounded-xl transition-all shadow-md flex items-center justify-center space-x-1.5">
+                        <i data-lucide="award" class="w-4 h-4"></i>
+                        <span>Generar Diploma Oficial</span>
+                    </button>
+                </div>
+
+                <!-- Botón Volver a Jugar Directo (Opcional) -->
+                <div class="pt-2">
+                    <button onclick="restartGame()" class="w-full bg-slate-900 hover:bg-slate-850 text-slate-400 border border-slate-800 text-xs font-bold py-2.5 px-4 rounded-xl transition-all flex items-center justify-center space-x-1.5">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>Omitir e Intentar de Nuevo</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Panel Visor del Diploma Generado -->
+            <div id="certificate-viewer-panel" class="hidden bg-slate-950 border-2 border-indigo-500/30 rounded-3xl p-6 sm:p-8 text-center max-w-lg mx-auto space-y-6 shadow-2xl relative z-30">
+                <div class="bg-indigo-500/10 text-indigo-400 p-4 rounded-full w-16 h-16 flex items-center justify-center mx-auto border border-indigo-500/20">
+                    <i data-lucide="party-popper" class="w-8 h-8"></i>
+                </div>
+                <div>
+                    <h3 class="text-xl font-black text-indigo-400">¡DIPLOMA GENERADO EXITOSAMENTE!</h3>
+                    <p class="text-xs text-slate-400 mt-2">Puedes descargar la imagen oficial de tu diploma y enviarla por WhatsApp a tu maestro.</p>
+                </div>
+
+                <!-- Contenedor Vista Previa del Diploma -->
+                <div class="border border-slate-800 rounded-xl overflow-hidden bg-slate-900 p-1.5">
+                    <img id="certificate-preview" class="w-full h-auto rounded-lg shadow-inner" alt="Vista Previa de Diploma de Ley de Signos">
+                </div>
+
+                <!-- Botones de Acción de Reporte -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <a id="btn-download-cert" download="Diploma_SignosLab.png" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-3 px-4 rounded-xl transition-all shadow-md flex items-center justify-center space-x-2 cursor-pointer">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>Descargar Diploma (PNG)</span>
+                    </a>
+                    <button onclick="shareViaWhatsApp()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-3 px-4 rounded-xl transition-all shadow-md flex items-center justify-center space-x-2">
+                        <i data-lucide="message-square" class="w-4 h-4"></i>
+                        <span>Enviar por WhatsApp</span>
+                    </button>
+                </div>
+
+                <!-- Botón Volver a Jugar -->
+                <div class="border-t border-slate-800 pt-4">
+                    <button onclick="restartGame()" class="w-full bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-bold py-2 px-3 rounded-lg transition-all flex items-center justify-center space-x-1.5">
+                        <i data-lucide="play" class="w-4 h-4"></i>
+                        <span>Volver al Tablero de Vuelo</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: SIMULADOR (CONSTRUCTOR INTERACTIVO) -->
+        <section id="tab-simulador" class="hidden space-y-6">
+            <!-- Selector / Entrada del Simulador -->
+            <div class="bg-slate-950 rounded-3xl p-6 border border-slate-800 shadow-md">
+                <h2 class="text-xl font-bold mb-4 text-center text-white">Constructor de Expresiones del Simulador</h2>
+                
+                <!-- Inputs Rápidos Interactivos -->
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-3 items-center justify-center max-w-2xl mx-auto">
+                    <!-- Número A -->
+                    <div class="flex flex-col">
+                        <label class="text-xs font-bold text-slate-400 uppercase mb-1">Primer Número</label>
+                        <div class="flex shadow-sm rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
+                            <select id="sign-a" class="bg-slate-950 text-center font-bold px-3 py-3 border-r border-slate-800 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-100">
+                                <option value="+" selected>+</option>
+                                <option value="-">-</option>
+                            </select>
+                            <input id="val-a" type="number" min="0" max="15" value="5" class="bg-transparent w-full text-center text-lg font-bold py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white">
+                        </div>
+                    </div>
+
+                    <!-- Operador Principal -->
+                    <div class="flex flex-col">
+                        <label class="text-xs font-bold text-slate-400 uppercase mb-1 text-center">Operación</label>
+                        <select id="operator" class="w-full text-center font-bold py-3 text-lg border border-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm bg-slate-900 text-white">
+                            <option value="+" selected>+</option>
+                            <option value="-">-</option>
+                        </select>
+                    </div>
+
+                    <!-- Número B -->
+                    <div class="flex flex-col">
+                        <label class="text-xs font-bold text-slate-400 uppercase mb-1">Segundo Número</label>
+                        <div class="flex shadow-sm rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
+                            <select id="sign-b" class="bg-slate-950 text-center font-bold px-3 py-3 border-r border-slate-800 text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-100">
+                                <option value="+">+</option>
+                                <option value="-" selected>-</option>
+                            </select>
+                            <input id="val-b" type="number" min="0" max="15" value="3" class="bg-transparent w-full text-center text-lg font-bold py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white">
+                        </div>
+                    </div>
+
+                    <!-- Botón Calcular -->
+                    <div class="md:col-span-2 flex flex-col justify-end pt-5 md:pt-0">
+                        <button onclick="simulate()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 px-4 rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center space-x-2">
+                            <i data-lucide="play" class="w-5 h-5 fill-current"></i>
+                            <span>Simular Paso a Paso</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pantalla del Simulador / Canvas Interactivos -->
+            <div id="sim-results" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in">
+                <!-- Paso 1: Reducción/Simplificación de Signos -->
+                <div class="bg-slate-950 rounded-3xl p-6 border border-slate-800 shadow-md flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-bold text-indigo-400 border-b border-slate-800 pb-2 mb-4 flex items-center">
+                            <span class="bg-indigo-950 text-indigo-400 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold mr-2 border border-indigo-800">1</span>
+                            Simplificación
+                        </h3>
+                        <p class="text-xs text-slate-400 mb-4">
+                            Si hay signos consecutivos, se reducen aplicando la lógica correspondiente.
+                        </p>
+                        
+                        <div class="bg-slate-900 p-4 rounded-2xl flex flex-col items-center justify-center py-6 border border-slate-800">
+                            <span class="text-slate-500 text-xs font-bold mb-1">Expresión Inicial</span>
+                            <div id="exp-inicial" class="text-lg font-bold tracking-wide text-slate-300"></div>
+                            
+                            <i data-lucide="arrow-down-to-dot" class="w-5 h-5 text-indigo-400 my-3"></i>
+                            
+                            <span class="text-slate-500 text-xs font-bold mb-1">Expresión Simplificada</span>
+                            <div id="exp-simplificada" class="text-xl font-bold text-indigo-400 tracking-wide"></div>
+                        </div>
+                    </div>
+                    
+                    <div id="desc-simplificacion" class="mt-4 text-xs text-slate-300 bg-indigo-950/40 p-3 rounded-xl border border-indigo-900/30">
+                        <!-- Generado dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- Paso 2: Método Gráfico con Fichas -->
+                <div class="bg-slate-950 rounded-3xl p-6 border border-slate-800 shadow-md">
+                    <h3 class="font-bold text-indigo-400 border-b border-slate-800 pb-2 mb-4 flex items-center">
+                        <span class="bg-indigo-950 text-indigo-400 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold mr-2 border border-indigo-800">2</span>
+                        Fichas de Colores
+                    </h3>
+                    <p class="text-xs text-slate-400 mb-4">
+                        Cada ficha de color representa una unidad de valor positivo o negativo.
+                    </p>
+
+                    <div class="space-y-4">
+                        <!-- Panel de Fichas -->
+                        <div class="bg-slate-900 rounded-2xl p-4 min-h-[180px] flex flex-col justify-center space-y-4 border border-slate-800">
+                            <div>
+                                <span class="text-[10px] font-bold text-slate-500 block mb-1">Grupo A</span>
+                                <div id="fichas-a" class="flex flex-wrap gap-1"></div>
+                            </div>
+                            <div class="border-t border-slate-800 pt-3">
+                                <span class="text-[10px] font-bold text-slate-500 block mb-1">Grupo B</span>
+                                <div id="fichas-b" class="flex flex-wrap gap-1"></div>
+                            </div>
+                        </div>
+
+                        <!-- Detalle de la Operación de Fichas -->
+                        <div id="fichas-explicacion" class="text-xs text-slate-300 space-y-1.5 bg-slate-900 p-3 rounded-xl border border-slate-800"></div>
+                    </div>
+                </div>
+
+                <!-- Paso 3: Recta Numérica Interactiva -->
+                <div class="bg-slate-950 rounded-3xl p-6 border border-slate-800 shadow-md flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-bold text-indigo-400 border-b border-slate-800 pb-2 mb-4 flex items-center">
+                            <span class="bg-indigo-950 text-indigo-400 w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold mr-2 border border-indigo-800">3</span>
+                            Recta Numérica
+                        </h3>
+                        <p class="text-xs text-slate-400 mb-4">
+                            Mira cómo nos desplazamos de acuerdo a cada número.
+                        </p>
+
+                        <!-- Canvas de Recta Numérica -->
+                        <div class="bg-slate-900 rounded-2xl p-2 flex justify-center items-center relative overflow-x-auto border border-slate-800">
+                            <canvas id="rectaCanvas" width="300" height="150" class="w-full max-w-full"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 mt-4">
+                        <div id="recta-legend" class="text-xs text-slate-300 bg-slate-900 p-3 rounded-xl border border-slate-800">
+                            <!-- Generado dinámicamente -->
+                        </div>
+                        <div class="flex justify-between items-center bg-indigo-950/80 border border-indigo-800 p-3 rounded-xl">
+                            <span class="text-xs font-bold text-indigo-300">Resultado Final:</span>
+                            <span id="final-result-badge" class="text-lg font-extrabold text-indigo-400"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: APRENDE (TEORÍA PEDAGÓGICA) -->
+        <section id="tab-aprende" class="hidden space-y-6">
+            <!-- Introducción Creativa -->
+            <div class="bg-gradient-to-r from-indigo-600 to-purple-700 rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden shadow-lg border border-indigo-500/20">
+                <div class="relative z-10 max-w-xl">
+                    <span class="bg-white/20 text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">Metodología Didáctica</span>
+                    <h2 class="text-3xl font-bold mt-2">¿Cómo dominar la ley de signos?</h2>
+                    <p class="mt-2 text-indigo-100 text-sm sm:text-base leading-relaxed">
+                        ¡Hola! Soy el <strong>Prof. Jorge Ajquí</strong>. La mejor forma de comprender la ley de signos de la suma y la resta es ver los números como cantidades físicas de energía: <strong>Cargas Positivas (Tener)</strong> y <strong>Cargas Negativas (Deben / Falta)</strong>. ¡Así es sumamente intuitivo!
+                    </p>
+                </div>
+                <!-- Elementos decorativos flotantes -->
+                <div class="absolute right-6 bottom-4 opacity-10 hidden md:block floating">
+                    <i data-lucide="book-open" class="w-40 h-40 text-white"></i>
+                </div>
+            </div>
+
+            <!-- Las Dos Reglas de Oro con Fichas Visuales -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Regla 1 -->
+                <div class="bg-slate-950 rounded-2xl p-6 border border-slate-800 shadow-sm">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="bg-emerald-950/50 border border-emerald-500/30 text-emerald-400 p-2.5 rounded-xl">
+                            <i data-lucide="thumbs-up" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-white">REGLA 1: Signos Identicos se SUMAN</h3>
+                    </div>
+                    <p class="text-slate-400 text-xs mb-4 leading-relaxed">
+                        Si tienes dos números con el mismo signo, las fuerzas se acumulan en el mismo sentido. Dos deudas se unen haciendo una deuda mayor, y dos riquezas se suman acumulando más riqueza.
+                    </p>
+                    <div class="bg-slate-900 p-4 rounded-xl space-y-3 border border-slate-800">
+                        <div class="flex items-center justify-between text-xs font-semibold">
+                            <span class="text-slate-300">Tengo + Tengo:</span>
+                            <span class="text-emerald-400 font-bold bg-emerald-950/40 border border-emerald-900/30 px-2.5 py-1 rounded">+3 + 2 = +5</span>
+                        </div>
+                        <div class="flex space-x-2">
+                            <div class="w-8 h-8 rounded-full token-positive text-white flex items-center justify-center font-bold text-xs">+1</div>
+                            <div class="w-8 h-8 rounded-full token-positive text-white flex items-center justify-center font-bold text-xs">+1</div>
+                            <div class="w-8 h-8 rounded-full token-positive text-white flex items-center justify-center font-bold text-xs">+1</div>
+                            <span class="text-lg self-center text-slate-600">+</span>
+                            <div class="w-8 h-8 rounded-full token-positive text-white flex items-center justify-center font-bold text-xs">+1</div>
+                            <div class="w-8 h-8 rounded-full token-positive text-white flex items-center justify-center font-bold text-xs">+1</div>
+                        </div>
+                        
+                        <hr class="border-slate-800">
+
+                        <div class="flex items-center justify-between text-xs font-semibold">
+                            <span class="text-slate-300">Debo + Debo (Acumular deudas):</span>
+                            <span class="text-red-400 font-bold bg-red-950/40 border border-red-900/30 px-2.5 py-1 rounded">-3 - 2 = -5</span>
+                        </div>
+                        <div class="flex space-x-2">
+                            <div class="w-8 h-8 rounded-full token-negative text-white flex items-center justify-center font-bold text-xs">-1</div>
+                            <div class="w-8 h-8 rounded-full token-negative text-white flex items-center justify-center font-bold text-xs">-1</div>
+                            <div class="w-8 h-8 rounded-full token-negative text-white flex items-center justify-center font-bold text-xs">-1</div>
+                            <span class="text-lg self-center text-slate-600">+</span>
+                            <div class="w-8 h-8 rounded-full token-negative text-white flex items-center justify-center font-bold text-xs">-1</div>
+                            <div class="w-8 h-8 rounded-full token-negative text-white flex items-center justify-center font-bold text-xs">-1</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Regla 2 -->
+                <div class="bg-slate-950 rounded-2xl p-6 border border-slate-800 shadow-sm">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="bg-indigo-950/50 border border-indigo-500/30 text-indigo-400 p-2.5 rounded-xl">
+                            <i data-lucide="swords" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-white">REGLA 2: Signos Diferentes se RESTAN</h3>
+                    </div>
+                    <p class="text-slate-400 text-xs mb-4 leading-relaxed">
+                        Un número positivo y uno negativo son contrarios, por lo que luchan y se cancelan mutuamente (Pares Cero). ¡El signo del número que tenga mayor valor gana la batalla y decide el signo del resultado!
+                    </p>
+                    <div class="bg-slate-900 p-4 rounded-xl space-y-3 border border-slate-800">
+                        <div class="flex items-center justify-between text-xs font-semibold">
+                            <span class="text-slate-300">¿Quién tiene más poder de carga?</span>
+                            <span class="text-indigo-400 font-bold bg-indigo-950/40 border border-indigo-900/30 px-2.5 py-1 rounded">+5 - 3 = +2</span>
+                        </div>
+                        <!-- Simulación interactiva de batallas -->
+                        <div class="flex flex-col space-y-2">
+                            <div class="flex items-center space-x-1">
+                                <span class="text-[10px] font-bold text-slate-500 w-12">Positivos:</span>
+                                <div class="flex space-x-1">
+                                    <div class="w-6 h-6 rounded-full token-positive text-white flex items-center justify-center text-[10px] font-bold">+1</div>
+                                    <div class="w-6 h-6 rounded-full token-positive text-white flex items-center justify-center text-[10px] font-bold">+1</div>
+                                    <div class="w-6 h-6 rounded-full token-positive text-white flex items-center justify-center text-[10px] font-bold">+1</div>
+                                    <div class="w-6 h-6 rounded-full token-positive text-white flex items-center justify-center text-[10px] font-bold bg-amber-500 animate-pulse">+1</div>
+                                    <div class="w-6 h-6 rounded-full token-positive text-white flex items-center justify-center text-[10px] font-bold bg-amber-500 animate-pulse">+1</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-1">
+                                <span class="text-[10px] font-bold text-slate-500 w-12">Negativos:</span>
+                                <div class="flex space-x-1">
+                                    <div class="w-6 h-6 rounded-full token-negative text-white flex items-center justify-center text-[10px] font-bold">-1</div>
+                                    <div class="w-6 h-6 rounded-full token-negative text-white flex items-center justify-center text-[10px] font-bold">-1</div>
+                                    <div class="w-6 h-6 rounded-full token-negative text-white flex items-center justify-center text-[10px] font-bold">-1</div>
+                                </div>
+                            </div>
+                            <p class="text-[10px] text-indigo-300 font-medium">3 fichas positivas se anulan con 3 negativas (Par Cero). Sobreviven 2 positivas.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Explicación de la Resta con Paréntesis -->
+            <div class="bg-indigo-950/50 border-l-4 border-indigo-500 rounded-r-2xl p-6">
+                <h4 class="text-base font-bold text-indigo-300 flex items-center mb-1">
+                    <i data-lucide="help-circle" class="w-5 h-5 mr-2"></i> El truco del signo negativo delante de un paréntesis
+                </h4>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Un signo de resta delante de un número o paréntesis significa: <strong>"Lo opuesto de..."</strong>.<br>
+                    Por ejemplo: <code class="bg-slate-900 px-1.5 py-0.5 rounded font-bold border border-slate-800">-(-4)</code> significa <em>"el opuesto de -4"</em>, lo cual se convierte mágicamente en un <strong>+4</strong>.<br>
+                    De igual forma, <code class="bg-slate-900 px-1.5 py-0.5 rounded font-bold border border-slate-800">-(+3)</code> es <em>"el opuesto de +3"</em>, lo que se convierte en <strong>-3</strong>.
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER / INTEGRATED TUTOR CHAT -->
+    <footer class="bg-slate-950 border-t border-slate-800 mt-12 py-6">
+        <div class="max-w-5xl w-full mx-auto px-4 flex flex-col md:flex-row justify-between items-center text-xs text-slate-400 space-y-4 md:space-y-0">
+            <div>
+                <p>&copy; 2026 SignosLab. Diseñado con la colaboración pedagógica del <strong>Prof. Jorge Ajquí, PEM Matemática y Física</strong>.</p>
+            </div>
+            <!-- Tutor Integrado Flotante / Acceso Rápido -->
+            <div class="relative">
+                <button onclick="toggleTutor()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-full shadow-lg hover:shadow-xl transition-all flex items-center space-x-2">
+                    <i data-lucide="bot" class="w-5 h-5 animate-pulse"></i>
+                    <span>Tutor de Signos Inteligente</span>
+                </button>
+
+                <!-- Ventana del Tutor -->
+                <div id="tutor-box" class="hidden absolute bottom-14 right-0 w-80 sm:w-96 bg-slate-900 border border-slate-800 shadow-2xl rounded-2xl overflow-hidden z-50 flex flex-col">
+                    <div class="bg-indigo-600 text-white p-4 flex justify-between items-center">
+                        <div class="flex items-center space-x-2">
+                            <i data-lucide="bot" class="w-5 h-5"></i>
+                            <div>
+                                <h4 class="font-bold text-sm text-white">Profesor Signos</h4>
+                                <p class="text-[10px] text-indigo-200">Pregúntame cualquier duda</p>
+                            </div>
+                        </div>
+                        <button onclick="toggleTutor()" class="text-white hover:text-indigo-200">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Mensajes del Tutor -->
+                    <div id="tutor-messages" class="h-64 p-4 overflow-y-auto bg-slate-950 text-xs space-y-3">
+                        <div class="bg-slate-900 p-3 rounded-xl shadow-sm border border-slate-800 max-w-[85%] self-start text-slate-300">
+                            ¡Hola! Soy tu tutor personal. Si tienes alguna operación como <code class="bg-slate-950 px-1 py-0.5 rounded text-white">-5 - (-3)</code> y no entiendes por qué da ese resultado, dímelo y te lo explicaré paso a paso.
+                        </div>
+                    </div>
+
+                    <!-- Input del Tutor -->
+                    <div class="p-2 border-t border-slate-800 bg-slate-900 flex">
+                        <input id="tutor-input" type="text" placeholder="Escribe tu problema de signos..." class="w-full px-3 py-2 bg-slate-950 border border-slate-800 text-slate-100 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" onkeydown="handleTutorInput(event)">
+                        <button onclick="askTutor()" class="bg-indigo-600 hover:bg-indigo-700 text-white p-2 rounded-xl ml-2 flex items-center justify-center">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Inicializar Iconos de Lucide
+        lucide.createIcons();
+
+        // variables de sonido y juego
+        let soundEnabled = true;
+        let gameActive = true;
+        let score = 0;
+        let streak = 0;
+        let maxStreak = 0;
+        let shield = 100;
+        let currentLevel = 1;
+        let gameTimer = null;
+        let timeLeft = 100; // Porcentaje
+        let timeSpeed = 0.5; // Velocidad de acercamiento del asteroide
+        let currentVerificationCode = ''; // Código de seguridad actual para reportar
+
+        // Variables del problema del juego activo
+        let activeProblem = {
+            expression: '',
+            answer: 0,
+            options: [],
+            termA: 0,
+            signA: '+',
+            termB: 0,
+            signB: '+',
+            op: '+'
+        };
+
+        // Sintetizador de audio con Web Audio API (Totalmente nativo y sin links caídos)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'laser') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.15);
+                    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.15);
+                } else if (type === 'explosion') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.3);
+                } else if (type === 'hit') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 0.4);
+                    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.4);
+                } else if (type === 'victory') {
+                    const notes = [261.63, 329.63, 392.00, 523.25];
+                    notes.forEach((freq, idx) => {
+                        const oscN = audioCtx.createOscillator();
+                        const gainN = audioCtx.createGain();
+                        oscN.connect(gainN);
+                        gainN.connect(audioCtx.destination);
+                        oscN.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.08);
+                        gainN.gain.setValueAtTime(0.1, audioCtx.currentTime + idx * 0.08);
+                        gainN.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + idx * 0.08 + 0.15);
+                        oscN.start(audioCtx.currentTime + idx * 0.08);
+                        oscN.stop(audioCtx.currentTime + idx * 0.08 + 0.15);
+                    });
+                }
+            } catch (e) {
+                console.log("Audio no soportado o bloqueado por navegador", e);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            if (soundEnabled) {
+                icon.setAttribute('data-lucide', 'volume-2');
+            } else {
+                icon.setAttribute('data-lucide', 'volume-x');
+            }
+            lucide.createIcons();
+        }
+
+        // Cambiar entre pestañas
+        function switchTab(tabId) {
+            document.querySelectorAll('section').forEach(section => {
+                section.classList.add('hidden');
+            });
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = 'tab-btn px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white';
+            });
+
+            const activeBtn = document.getElementById(`btn-${tabId}`);
+            activeBtn.className = 'tab-btn px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-indigo-600 text-white shadow-lg';
+
+            if (tabId === 'juego') {
+                if (shield <= 0) {
+                    restartGame();
+                } else {
+                    startGameLoop();
+                }
+            } else {
+                stopGameLoop();
+            }
+        }
+
+        // --- SISTEMA DEL VIDEOJUEGO DE LEY DE SIGNOS ---
+
+        function startGameLoop() {
+            gameActive = true;
+            document.getElementById('game-over-panel').classList.add('hidden');
+            document.getElementById('certificate-viewer-panel').classList.add('hidden');
+            document.getElementById('game-active-area').classList.remove('hidden');
+            if (!activeProblem.expression) {
+                startNewGameRound();
+            }
+            
+            // Iniciar bucle del tiempo (asteroide acercándose)
+            if (gameTimer) clearInterval(gameTimer);
+            gameTimer = setInterval(() => {
+                if (!gameActive) return;
+                timeLeft -= timeSpeed;
+                document.getElementById('timer-bar').style.width = `${timeLeft}%`;
+
+                const timerBar = document.getElementById('timer-bar');
+                if (timeLeft < 30) {
+                    timerBar.style.backgroundColor = '#ef4444';
+                } else if (timeLeft < 60) {
+                    timerBar.style.backgroundColor = '#f59e0b';
+                } else {
+                    timerBar.style.backgroundColor = '#6366f1';
+                }
+
+                if (timeLeft <= 0) {
+                    handleAsteroidImpact();
+                }
+            }, 100);
+        }
+
+        function stopGameLoop() {
+            if (gameTimer) {
+                clearInterval(gameTimer);
+                gameTimer = null;
+            }
+        }
+
+        function generateUniqueAnswers(correct, count = 4) {
+            let answers = new Set([correct]);
+            while (answers.size < count) {
+                let offset = Math.floor(Math.random() * 8) - 4;
+                if (offset === 0) offset = Math.random() > 0.5 ? 2 : -2;
+                
+                if (Math.random() > 0.6) {
+                    answers.add(-correct);
+                } else {
+                    answers.add(correct + offset);
+                }
+            }
+            return Array.from(answers).sort((a, b) => a - b);
+        }
+
+        function startNewGameRound() {
+            if (streak < 3) {
+                currentLevel = 1;
+                document.getElementById('sector-display').innerText = "1: Nebulosa (+)";
+                timeSpeed = 0.5;
+            } else if (streak < 7) {
+                currentLevel = 2;
+                document.getElementById('sector-display').innerText = "2: Cinturón (-)";
+                timeSpeed = 0.75;
+            } else if (streak < 12) {
+                currentLevel = 3;
+                document.getElementById('sector-display').innerText = "3: Paréntesis";
+                timeSpeed = 1.0;
+            } else {
+                currentLevel = 4;
+                document.getElementById('sector-display').innerText = "4: Agujero Negro";
+                timeSpeed = 1.4;
+            }
+
+            let sA = Math.random() > 0.5 ? '+' : '-';
+            let vA = Math.floor(Math.random() * 8) + 1;
+            let op = Math.random() > 0.5 ? '+' : '-';
+            let sB = Math.random() > 0.5 ? '+' : '-';
+            let vB = Math.floor(Math.random() * 8) + 1;
+
+            let problemStr = '';
+            let correctAnswer = 0;
+
+            if (currentLevel === 1) {
+                sA = '+';
+                op = '+';
+                problemStr = `${vA} + (${sB}${vB})`;
+                correctAnswer = vA + (sB === '+' ? vB : -vB);
+            } else if (currentLevel === 2) {
+                problemStr = `(${sA}${vA}) ${op} ${vB}`;
+                correctAnswer = (sA === '+' ? vA : -vA) + (op === '+' ? vB : -vB);
+            } else if (currentLevel === 3) {
+                problemStr = `(${sA}${vA}) ${op} (${sB}${vB})`;
+                let valB_simplified = (op === '+' && sB === '+') || (op === '-' && sB === '-') ? vB : -vB;
+                correctAnswer = (sA === '+' ? vA : -vA) + valB_simplified;
+            } else {
+                let sC = Math.random() > 0.5 ? '+' : '-';
+                let vC = Math.floor(Math.random() * 4) + 1;
+                let op2 = Math.random() > 0.5 ? '+' : '-';
+                problemStr = `(${sA}${vA}) ${op} (${sB}${vB}) ${op2} ${vC}`;
+                
+                let valB_simplified = (op === '+' && sB === '+') || (op === '-' && sB === '-') ? vB : -vB;
+                let part1 = (sA === '+' ? vA : -vA) + valB_simplified;
+                correctAnswer = part1 + (op2 === '+' ? vC : -vC);
+            }
+
+            activeProblem.expression = problemStr;
+            activeProblem.answer = correctAnswer;
+            activeProblem.termA = sA === '+' ? vA : -vA;
+            activeProblem.signA = sA;
+            activeProblem.termB = sB === '+' ? vB : -vB;
+            activeProblem.signB = sB;
+            activeProblem.op = op;
+
+            activeProblem.options = generateUniqueAnswers(correctAnswer);
+
+            document.getElementById('asteroid-problem').innerText = problemStr;
+            
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById(`opt-${i}`);
+                btn.innerText = activeProblem.options[i] >= 0 ? `+${activeProblem.options[i]}` : `${activeProblem.options[i]}`;
+                btn.classList.remove('bg-red-950', 'border-red-500', 'bg-emerald-950', 'border-emerald-500', 'bg-indigo-900', 'border-indigo-500');
+                btn.classList.add('bg-slate-950', 'border-slate-800');
+            }
+
+            timeLeft = 100;
+            document.getElementById('timer-bar').style.width = '100%';
+            document.getElementById('radar-log').innerText = `Nuevo asteroide detectado con trayectoria matemática directa.`;
+
+            if (!document.getElementById('visual-helper-container').classList.contains('hidden')) {
+                renderVisualHelper();
+            }
+        }
+
+        function selectGameOption(index) {
+            if (!gameActive) return;
+
+            const selectedValue = activeProblem.options[index];
+            const clickedBtn = document.getElementById(`opt-${index}`);
+
+            if (selectedValue === activeProblem.answer) {
+                gameActive = false;
+                playSound('laser');
+                
+                const laser = document.getElementById('laser-beam');
+                laser.style.opacity = '1';
+                setTimeout(() => {
+                    laser.style.opacity = '0';
+                    playSound('explosion');
+                }, 150);
+
+                clickedBtn.classList.remove('bg-slate-950', 'border-slate-800');
+                clickedBtn.classList.add('bg-emerald-950', 'border-emerald-500', 'text-emerald-300');
+
+                score += 10 + (streak * 2);
+                streak++;
+                if (streak > maxStreak) maxStreak = streak;
+
+                document.getElementById('game-score').innerText = score;
+                document.getElementById('game-streak').innerText = streak;
+                document.getElementById('radar-log').innerHTML = `<span class="text-emerald-400 font-bold">¡Impacto Directo!</span> Asteroide neutralizado exitosamente. Energía restaurada.`;
+
+                const container = document.getElementById('asteroid-container');
+                container.style.transform = 'scale(0) rotate(45deg)';
+                container.style.opacity = '0';
+
+                setTimeout(() => {
+                    container.style.transform = 'scale(1) rotate(0deg)';
+                    container.style.opacity = '1';
+                    startNewGameRound();
+                    gameActive = true;
+                }, 1200);
+
+            } else {
+                clickedBtn.classList.remove('bg-slate-950', 'border-slate-800');
+                clickedBtn.classList.add('bg-red-950', 'border-red-500', 'text-red-300');
+                
+                playSound('hit');
+                shakeShip();
+                damageShield(20);
+                streak = 0;
+                document.getElementById('game-streak').innerText = streak;
+                document.getElementById('radar-log').innerHTML = `<span class="text-red-400 font-bold">¡Fallo de Calibración!</span> Escudos impactados por fragmentos de carga contraria.`;
+            }
+        }
+
+        function handleAsteroidImpact() {
+            gameActive = false;
+            playSound('hit');
+            shakeShip();
+            damageShield(25);
+            streak = 0;
+            document.getElementById('game-streak').innerText = streak;
+            document.getElementById('radar-log').innerHTML = `<span class="text-red-500 font-bold">¡COLISIÓN DIRECTA!</span> El asteroide impactó directamente contra el casco de la nave espacial.`;
+
+            const container = document.getElementById('asteroid-container');
+            container.style.transform = 'translateX(-150px) scale(0.5)';
+            container.style.opacity = '0';
+
+            setTimeout(() => {
+                container.style.transform = 'translateX(0px) scale(1)';
+                container.style.opacity = '1';
+                if (shield > 0) {
+                    startNewGameRound();
+                    gameActive = true;
+                }
+            }, 1500);
+        }
+
+        function shakeShip() {
+            const ship = document.getElementById('player-ship');
+            ship.classList.add('translate-x-4', 'bg-red-900');
+            setTimeout(() => {
+                ship.classList.remove('translate-x-4', 'bg-red-900');
+                ship.classList.add('-translate-x-4');
+                setTimeout(() => {
+                    ship.classList.remove('-translate-x-4');
+                }, 100);
+            }, 100);
+        }
+
+        function damageShield(amount) {
+            shield = Math.max(0, shield - amount);
+            document.getElementById('shield-percent').innerText = `${shield}%`;
+            
+            const shieldBar = document.getElementById('shield-bar');
+            shieldBar.style.width = `${shield}%`;
+
+            if (shield < 40) {
+                shieldBar.className = "bg-gradient-to-r from-red-500 to-orange-400 h-full rounded-full transition-all duration-500";
+                document.getElementById('shield-percent').className = "text-red-400 animate-pulse";
+            } else {
+                shieldBar.className = "bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500";
+                document.getElementById('shield-percent').className = "text-emerald-400";
+            }
+
+            if (shield <= 0) {
+                triggerGameOver();
+            }
+        }
+
+        function triggerGameOver() {
+            gameActive = false;
+            stopGameLoop();
+            
+            document.getElementById('final-score').innerText = score;
+            document.getElementById('final-streak').innerText = maxStreak;
+            
+            // OcultarHUD de acción y mostrar panel de Misión Fallida / Registro
+            document.getElementById('game-active-area').classList.add('hidden');
+            document.getElementById('game-over-panel').classList.remove('hidden');
+        }
+
+        // --- FUNCIÓN CRIPTOGRÁFICA DE VERIFICACIÓN (ANTI-TRAMPA) ---
+        function generateAntiCheatCode(name, score, streak) {
+            const cleanName = name.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const salt = Math.floor(1000 + Math.random() * 9000);
+            let hash = 0;
+            const composite = `${cleanName}-${score}-${streak}-${salt}-JORGE-AJQUI-2026`;
+            for (let i = 0; i < composite.length; i++) {
+                hash = (hash << 5) - hash + composite.charCodeAt(i);
+                hash |= 0; 
+            }
+            const hexCode = Math.abs(hash).toString(16).toUpperCase().padStart(8, '0');
+            return `SL-${score}-${streak}-${hexCode.substring(0,4)}-${hexCode.substring(4,8)}`;
+        }
+
+        // --- SISTEMA DE DIBUJADO DE CERTIFICADO DE NOTAS LOCAL (CANVAS) ---
+        function generateOfficialCertificate() {
+            const nameInput = document.getElementById('student-name').value.trim();
+            const gradeInput = document.getElementById('student-grade').value;
+            const sectionInput = document.getElementById('student-section').value.trim();
+
+            if (!nameInput) {
+                alert("Por favor, ingresa tu nombre completo antes de continuar.");
+                return;
+            }
+            if (!sectionInput) {
+                alert("Por favor, ingresa tu sección académica (Ej. A, B o C).");
+                return;
+            }
+
+            // Generar código verificador
+            currentVerificationCode = generateAntiCheatCode(nameInput, score, maxStreak);
+
+            // Crear canvas temporal para estructurar el diploma
+            const canvas = document.createElement('canvas');
+            canvas.width = 800;
+            canvas.height = 600;
+            const ctx = canvas.getContext('2d');
+
+            // 1. Fondo galáctico con gradiente espacial radial
+            const radialGrad = ctx.createRadialGradient(400, 300, 50, 400, 300, 500);
+            radialGrad.addColorStop(0, '#1e1b4b');
+            radialGrad.addColorStop(1, '#090514');
+            ctx.fillStyle = radialGrad;
+            ctx.fillRect(0, 0, 800, 600);
+
+            // Red de vectores espaciales de fondo
+            ctx.strokeStyle = 'rgba(99, 102, 241, 0.08)';
+            ctx.lineWidth = 1;
+            for(let i = 0; i < 800; i += 40) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 600); ctx.stroke();
+            }
+            for(let j = 0; j < 600; j += 40) {
+                ctx.beginPath(); ctx.moveTo(0, j); ctx.lineTo(800, j); ctx.stroke();
+            }
+
+            // 2. Marcos estilizados
+            ctx.strokeStyle = '#6366f1';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(15, 15, 770, 570);
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(20, 20, 760, 560);
+
+            // 3. Encabezados de Misión
+            ctx.shadowColor = 'rgba(99, 102, 241, 0.4)';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 36px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('SIGNOSLAB: RESCATE ESPACIAL', 400, 95);
+            
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = '600 18px Fredoka, sans-serif';
+            ctx.fillText('DIPLOMA DE LOGRO ACADÉMICO EN MATEMÁTICA', 400, 135);
+
+            // Línea divisoria elegante
+            ctx.strokeStyle = 'rgba(71, 85, 105, 0.8)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(180, 160); ctx.lineTo(620, 160); ctx.stroke();
+
+            // 4. Datos del Estudiante
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '400 15px Fredoka, sans-serif';
+            ctx.fillText('Certificado espacial otorgado con orgullo a:', 400, 200);
+
+            ctx.fillStyle = '#f59e0b'; // Color oro para el nombre del estudiante
+            ctx.font = 'bold 32px Fredoka, sans-serif';
+            ctx.fillText(nameInput.toUpperCase(), 400, 245);
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '500 17px Fredoka, sans-serif';
+            ctx.fillText(`Grado: ${gradeInput}   |   Sección: "${sectionInput.toUpperCase()}"`, 400, 285);
+
+            // 5. Cajas de Estadísticas de Misión
+            // Caja Izquierda: Puntos
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(160, 315, 220, 105, 12);
+            ctx.fill(); ctx.stroke();
+
+            // Caja Derecha: Racha
+            ctx.beginPath();
+            ctx.roundRect(420, 315, 220, 105, 12);
+            ctx.fill(); ctx.stroke();
+
+            // Valores de las Cajas
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#10b981'; // Esmeralda
+            ctx.font = 'bold 34px Fredoka, sans-serif';
+            ctx.fillText(score, 270, 365);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '500 13px Fredoka, sans-serif';
+            ctx.fillText('PUNTOS ACUMULADOS', 270, 395);
+
+            ctx.fillStyle = '#f97316'; // Naranja racha
+            ctx.font = 'bold 34px Fredoka, sans-serif';
+            ctx.fillText(maxStreak, 530, 365);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '500 13px Fredoka, sans-serif';
+            ctx.fillText('MAYOR RACHA 🔥', 530, 395);
+
+            // 6. Pie de Firma del Maestro Colaborador
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = 'bold 14px Fredoka, sans-serif';
+            ctx.fillText('Prof. Jorge Ajquí', 90, 505);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '400 11px Fredoka, sans-serif';
+            ctx.fillText('PEM Matemática y Física', 90, 523);
+            
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(90, 490); ctx.lineTo(240, 490); ctx.stroke();
+
+            // Fecha de Emisión
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '12px Fredoka, sans-serif';
+            const today = new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
+            ctx.fillText(`Fecha de emisión: ${today}`, 400, 485);
+
+            // 7. Código de Seguridad Anti-Trampa (Esquina inferior derecha)
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#4b5563';
+            ctx.font = 'bold 11px Courier New, monospace';
+            ctx.fillText(`CÓDIGO DE SEGURIDAD: ${currentVerificationCode}`, 710, 545);
+
+            // Guardar imagen y pasarla al preview
+            const certDataUrl = canvas.toDataURL('image/png');
+            document.getElementById('certificate-preview').src = certDataUrl;
+            document.getElementById('btn-download-cert').href = certDataUrl;
+
+            // Transición del panel de datos al visor final
+            document.getElementById('game-over-panel').classList.add('hidden');
+            document.getElementById('certificate-viewer-panel').classList.remove('hidden');
+
+            playSound('victory');
+        }
+
+        // --- SISTEMA DE COMPARTIR POR WHATSAPP (OPCIONAL) ---
+        function shareViaWhatsApp() {
+            const studentName = document.getElementById('student-name').value.trim();
+            const studentGrade = document.getElementById('student-grade').value;
+            const studentSection = document.getElementById('student-section').value.trim().toUpperCase();
+
+            // Mensaje estructurado con todos los datos y el código verificador correspondiente
+            const textMessage = `*REPORTE DE NOTAS - SIGNOSLAB* 🚀\n\n` +
+                                `👨‍🎓 *Estudiante:* ${studentName}\n` +
+                                `🎓 *Grado:* ${studentGrade}\n` +
+                                `🏫 *Sección:* ${studentSection}\n\n` +
+                                `🏆 *Puntaje Máximo:* ${score} puntos\n` +
+                                `🔥 *Mayor Racha:* ${maxStreak} aciertos\n\n` +
+                                `🔒 *Código Único de Verificación:* \`${currentVerificationCode}\` \n\n` +
+                                `_Nota: Profesor Jorge Ajquí, adjunto este mensaje junto con la imagen del diploma descargado de SignosLab._`;
+
+            const encodedMessage = encodeURIComponent(textMessage);
+            const waUrl = `https://api.whatsapp.com/send?text=${encodedMessage}`;
+            window.open(waUrl, '_blank');
+        }
+
+        function restartGame() {
+            shield = 100;
+            score = 0;
+            streak = 0;
+            maxStreak = 0;
+            document.getElementById('game-score').innerText = "0";
+            document.getElementById('game-streak').innerText = "0";
+            document.getElementById('shield-percent').innerText = "100%";
+            document.getElementById('shield-bar').style.width = "100%";
+            document.getElementById('shield-bar').className = "bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500";
+            document.getElementById('shield-percent').className = "text-emerald-400";
+            
+            // Limpiar inputs
+            document.getElementById('student-name').value = '';
+            document.getElementById('student-section').value = '';
+
+            document.getElementById('game-over-panel').classList.add('hidden');
+            document.getElementById('certificate-viewer-panel').classList.add('hidden');
+            document.getElementById('game-active-area').classList.remove('hidden');
+            startNewGameRound();
+            startGameLoop();
+        }
+
+        // --- SISTEMA DEL ESCUDO AUXILIAR (PISTAS CON PAR CERO) ---
+
+        function toggleVisualHelper() {
+            const container = document.getElementById('visual-helper-container');
+            const btn = document.getElementById('btn-helper');
+            if (container.classList.contains('hidden')) {
+                container.classList.remove('hidden');
+                btn.innerText = "Ocultar Pista";
+                renderVisualHelper();
+            } else {
+                container.classList.add('hidden');
+                btn.innerText = "Mostrar Pista";
+            }
+        }
+
+        function renderVisualHelper() {
+            const fA = document.getElementById('game-helper-fichas-a');
+            const fB = document.getElementById('game-helper-fichas-b');
+            fA.innerHTML = '';
+            fB.innerHTML = '';
+
+            let termA = activeProblem.termA;
+            let termB = activeProblem.termB;
+            let op = activeProblem.op;
+
+            let absA = Math.abs(termA);
+            let signA = termA >= 0 ? '+' : '-';
+
+            let finalSignB = '+';
+            if ((op === '+' && termB >= 0) || (op === '-' && termB < 0)) {
+                finalSignB = '+';
+            } else {
+                finalSignB = '-';
+            }
+            let absB = Math.abs(termB);
+
+            for (let i = 0; i < absA; i++) {
+                const token = document.createElement('div');
+                token.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] text-white ${signA === '+' ? 'token-positive' : 'token-negative'}`;
+                token.innerText = signA === '+' ? '+1' : '-1';
+                fA.appendChild(token);
+            }
+            if (absA === 0) {
+                fA.innerHTML = '<span class="text-[10px] text-slate-500">Ninguna</span>';
+            }
+
+            for (let i = 0; i < absB; i++) {
+                const token = document.createElement('div');
+                token.className = `w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] text-white ${finalSignB === '+' ? 'token-positive' : 'token-negative'}`;
+                token.innerText = finalSignB === '+' ? '+1' : '-1';
+                fB.appendChild(token);
+            }
+            if (absB === 0) {
+                fB.innerHTML = '<span class="text-[10px] text-slate-500">Ninguna</span>';
+            }
+
+            const desc = document.getElementById('game-helper-desc');
+            if (signA === finalSignB) {
+                desc.innerHTML = `Como los colores coinciden (ambos ${signA === '+' ? 'Tengo' : 'Debo'}), las cargas se acumulan sumándose. Solo cuenta el total de fichas.`;
+            } else {
+                let canceladas = Math.min(absA, absB);
+                let sobrevivientes = Math.max(absA, absB) - canceladas;
+                let colorGanador = absA > absB ? (signA === '+' ? 'verdes (+)' : 'rojas (-)') : (finalSignB === '+' ? 'verdes (+)' : 'rojas (-)');
+                desc.innerHTML = `Se emparejan y anulan <strong>${canceladas} fichas</strong> (Par Cero). El color sobreviviente es el de mayor cantidad: <strong>${sobrevivientes} fichas ${colorGanador}</strong>.`;
+            }
+        }
+
+        // --- SISTEMA DEL SIMULADOR PEDAGÓGICO ---
+
+        function simulate() {
+            const sA = document.getElementById('sign-a').value;
+            const vA = parseInt(document.getElementById('val-a').value) || 0;
+            const op = document.getElementById('operator').value;
+            const sB = document.getElementById('sign-b').value;
+            const vB = parseInt(document.getElementById('val-b').value) || 0;
+
+            buildSimulation(sA, vA, op, sB, vB);
+        }
+
+        function buildSimulation(sA, vA, op, sB, vB) {
+            const expInicial = `(${sA}${vA}) ${op} (${sB}${vB})`;
+            document.getElementById('exp-inicial').innerText = expInicial.replace(/\+/g, ' + ').replace(/\-/g, ' - ');
+
+            let finalSignB = '+';
+            if ((op === '+' && sB === '+') || (op === '-' && sB === '-')) {
+                finalSignB = '+';
+            } else {
+                finalSignB = '-';
+            }
+
+            const expSimplificada = `${sA === '+' ? '' : '-'}${vA} ${finalSignB} ${vB}`;
+            document.getElementById('exp-simplificada').innerText = expSimplificada;
+
+            let explanationText = "";
+            if (op === '-') {
+                explanationText = `El operador de resta <span class="font-bold text-red-400">"-"</span> te solicita buscar <strong>el valor opuesto</strong> del número derecho. Por ende, el opuesto de <span class="font-bold">${sB}${vB}</span> se transforma en <span class="font-bold text-indigo-400">${finalSignB}${vB}</span>.`;
+            } else {
+                explanationText = `Sumar no cambia los signos de la carga interna. Consiguientemente, la expresión se mantiene simplificada con el signo correspondiente del segundo término convirtiéndose en <span class="font-bold text-indigo-400">${finalSignB}${vB}</span>.`;
+            }
+            document.getElementById('desc-simplificacion').innerHTML = explanationText;
+
+            const termA = sA === '+' ? vA : -vA;
+            const termB = finalSignB === '+' ? vB : -vB;
+            const finalResult = termA + termB;
+
+            document.getElementById('final-result-badge').innerText = finalResult >= 0 ? `+${finalResult}` : `${finalResult}`;
+
+            const fA = document.getElementById('fichas-a');
+            const fB = document.getElementById('fichas-b');
+            fA.innerHTML = '';
+            fB.innerHTML = '';
+
+            for (let i = 0; i < vA; i++) {
+                const token = document.createElement('div');
+                token.className = `w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs text-white pop-animation ${sA === '+' ? 'token-positive' : 'token-negative'}`;
+                token.innerText = sA === '+' ? '+1' : '-1';
+                fA.appendChild(token);
+            }
+            if (vA === 0) fA.innerHTML = '<span class="text-xs text-slate-500 italic">No hay fichas (0)</span>';
+
+            for (let i = 0; i < vB; i++) {
+                const token = document.createElement('div');
+                token.className = `w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs text-white pop-animation ${finalSignB === '+' ? 'token-positive' : 'token-negative'}`;
+                token.innerText = finalSignB === '+' ? '+1' : '-1';
+                fB.appendChild(token);
+            }
+            if (vB === 0) fB.innerHTML = '<span class="text-xs text-slate-500 italic">No hay fichas (0)</span>';
+
+            const fichasExpDiv = document.getElementById('fichas-explicacion');
+            if (sA === finalSignB) {
+                fichasExpDiv.innerHTML = `
+                    <p class="font-semibold text-emerald-400 flex items-center"><i data-lucide="check" class="w-4 h-4 mr-1"></i> ¡Mismo Color de Fichas!</p>
+                    <p>Como las cargas son de igual color se fusionan sumándose: ${vA} + ${vB} = ${vA + vB}. El resultado mantiene su color común.</p>
+                `;
+            } else {
+                const canceladas = Math.min(vA, vB);
+                const restantes = Math.max(vA, vB) - canceladas;
+                const signoGanador = vA > vB ? (sA === '+' ? 'Positivo' : 'Negativo') : (finalSignB === '+' ? 'Positivo' : 'Negativo');
+                fichasExpDiv.innerHTML = `
+                    <p class="font-semibold text-indigo-400 flex items-center"><i data-lucide="swords" class="w-4 h-4 mr-1"></i> ¡Fichas Opuestas!</p>
+                    <p>Se crean <strong>${canceladas} parejas neutras</strong> (pares cero) que se eliminan entre sí.</p>
+                    <p>La fuerza ganadora es la de mayor cantidad (${signoGanador}), quedando libres únicamente <strong>${restantes} unidades</strong>.</p>
+                `;
+            }
+            lucide.createIcons();
+
+            drawRectaNum(termA, termB, finalResult);
+
+            document.getElementById('sim-results').classList.remove('hidden');
+        }
+
+        function drawRectaNum(start, offset, end) {
+            const canvas = document.getElementById('rectaCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const width = canvas.width;
+            const height = canvas.height;
+            const originY = height / 2 + 10;
+            const maxVal = 15;
+            const scale = (width - 40) / (maxVal * 2);
+
+            function toX(val) {
+                return width / 2 + val * scale;
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(10, originY);
+            ctx.lineTo(width - 10, originY);
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.moveTo(10, originY);
+            ctx.lineTo(20, originY - 5);
+            ctx.lineTo(20, originY + 5);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(width - 10, originY);
+            ctx.lineTo(width - 20, originY - 5);
+            ctx.lineTo(width - 20, originY + 5);
+            ctx.fill();
+
+            ctx.font = '10px Fredoka';
+            ctx.textAlign = 'center';
+            for (let i = -maxVal; i <= maxVal; i++) {
+                const x = toX(i);
+                ctx.beginPath();
+                ctx.moveTo(x, originY - 4);
+                ctx.lineTo(x, originY + 4);
+                ctx.strokeStyle = i === 0 ? '#6366f1' : '#334155';
+                ctx.lineWidth = i === 0 ? 2 : 1;
+                ctx.stroke();
+
+                if (i % 3 === 0) {
+                    ctx.fillStyle = i === 0 ? '#6366f1' : '#94a3b8';
+                    ctx.fillText(i, x, originY + 16);
+                }
+            }
+
+            ctx.beginPath();
+            ctx.strokeStyle = start >= 0 ? '#22c55e' : '#ef4444';
+            ctx.lineWidth = 3;
+            const ctrlX1 = toX(0 / 2 + start / 2);
+            const ctrlY1 = originY - 30;
+            ctx.moveTo(toX(0), originY - 5);
+            ctx.quadraticCurveTo(ctrlX1, ctrlY1, toX(start), originY - 5);
+            ctx.stroke();
+
+            ctx.fillStyle = start >= 0 ? '#22c55e' : '#ef4444';
+            ctx.beginPath();
+            ctx.arc(toX(start), originY - 5, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (offset !== 0) {
+                ctx.beginPath();
+                ctx.strokeStyle = offset >= 0 ? '#3b82f6' : '#a855f7';
+                ctx.lineWidth = 3;
+                const ctrlX2 = toX(start + offset / 2);
+                const ctrlY2 = originY - 60;
+                ctx.moveTo(toX(start), originY - 5);
+                ctx.quadraticCurveTo(ctrlX2, ctrlY2, toX(end), originY - 5);
+                ctx.stroke();
+
+                ctx.fillStyle = offset >= 0 ? '#3b82f6' : '#a855f7';
+                ctx.beginPath();
+                ctx.arc(toX(end), originY - 5, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.beginPath();
+            ctx.arc(toX(end), originY, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#6366f1';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.fill();
+            ctx.stroke();
+
+            const leyenda = document.getElementById('recta-legend');
+            leyenda.innerHTML = `
+                <div class="flex items-center space-x-1.5 mb-1 text-slate-300">
+                    <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: ${start >= 0 ? '#22c55e' : '#ef4444'}"></span>
+                    <span class="font-semibold text-[11px]">Salto Inicial: Desde 0 a ${start >= 0 ? '+' : ''}${start}</span>
+                </div>
+                ${offset !== 0 ? `
+                <div class="flex items-center space-x-1.5 text-slate-300">
+                    <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: ${offset >= 0 ? '#3b82f6' : '#a855f7'}"></span>
+                    <span class="font-semibold text-[11px]">Salto Secundario: Moverse ${offset >= 0 ? '+' : ''}${offset} unidades, terminando en el punto ${end >= 0 ? '+' : ''}${end}</span>
+                </div>` : ''}
+            `;
+        }
+
+        // --- CHATBOT TUTOR INTELIGENTE ---
+
+        function toggleTutor() {
+            const box = document.getElementById('tutor-box');
+            box.classList.toggle('hidden');
+        }
+
+        function handleTutorInput(event) {
+            if (event.key === 'Enter') {
+                askTutor();
+            }
+        }
+
+        function askTutor() {
+            const input = document.getElementById('tutor-input');
+            const userMsg = input.value.trim();
+            if (userMsg === '') return;
+
+            appendTutorMessage(userMsg, true);
+            input.value = '';
+
+            setTimeout(() => {
+                const response = getTutorResponse(userMsg);
+                appendTutorMessage(response, false);
+            }, 800);
+        }
+
+        function appendTutorMessage(text, isUser) {
+            const container = document.getElementById('tutor-messages');
+            const bubble = document.createElement('div');
+            
+            if (isUser) {
+                bubble.className = "bg-indigo-600 text-white p-3 rounded-xl shadow-sm max-w-[85%] self-end ml-auto text-left text-xs";
+            } else {
+                bubble.className = "bg-slate-900 border border-slate-800 p-3 rounded-xl shadow-sm max-w-[85%] self-start mr-auto text-left text-xs text-slate-300";
+            }
+            bubble.innerHTML = text;
+            container.appendChild(bubble);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function getTutorResponse(query) {
+            const cleanQuery = query.replace(/\s+/g, '');
+            const mathRegex = /([+-]?\d+)\s*([+-])\s*\(?([+-]?\d+)\)?/;
+            const match = cleanQuery.match(mathRegex);
+
+            if (match) {
+                const term1 = parseInt(match[1]);
+                const op = match[2];
+                const term2 = parseInt(match[3]);
+
+                let finalVal2 = term2;
+                if (op === '-') {
+                    finalVal2 = -term2;
+                }
+                const result = term1 + finalVal2;
+
+                return `
+                    <strong>¡Entendido! Resolvamos esa operación:</strong> 🤓<br><br>
+                    Tienes la expresión: <code>${term1 >= 0 ? '+' : ''}${term1} ${op} (${term2 >= 0 ? '+' : ''}${term2})</code><br><br>
+                    1. <strong>Paso 1 (Simplificación):</strong> Al haber una operación central de ${op === '-' ? 'RESTA, tomamos el opuesto del segundo número.' : 'SUMA, el segundo número mantiene su signo original.'} La operación se simplifica a:<br>
+                    <code class="bg-indigo-950/60 border border-indigo-900/30 px-2 py-1 rounded block text-center font-bold text-indigo-400 my-2">${term1} ${finalVal2 >= 0 ? '+' : ''}${finalVal2}</code>
+                    2. <strong>Paso 2 (Evaluación):</strong><br>
+                    ${(term1 >= 0 && finalVal2 >= 0) ? 'Ambas cantidades son <strong>positivas</strong>. Se acumulan sumándose directamente.' : ''}
+                    ${(term1 < 0 && finalVal2 < 0) ? 'Ambas cantidades son <strong>negativas</strong> (dos deudas). Las sumamos en valor y el resultado conserva la naturaleza negativa.' : ''}
+                    ${(Math.sign(term1) !== Math.sign(finalVal2) && term1 !== 0 && finalVal2 !== 0) ? `Las cargas tienen signos <strong>diferentes</strong>. Se restan sus valores absolutos. El número con mayor valor absoluto es ${Math.abs(term1) > Math.abs(finalVal2) ? term1 : finalVal2}, por lo que el resultado se queda con su signo.` : ''}
+                    <br>
+                    <strong>El resultado es:</strong> <code class="text-emerald-400 font-bold">${result >= 0 ? '+' : ''}${result}</code>
+                `;
+            }
+
+            if (query.toLowerCase().includes('hola') || query.toLowerCase().includes('buenos')) {
+                return "¡Hola! Bienvenido a SignosLab. 👋 Soy el Tutor de Signos. Envíame cualquier operación que desees aprender (como: <code>-3 - (-5)</code>) y la resolveremos juntos.";
+            }
+
+            if (query.toLowerCase().includes('regla') || query.toLowerCase().includes('ley')) {
+                return "Te enseño la ley rápida para sumas y restas de signos:<br><br><strong>1. Signos Iguales:</strong> Los sumas y mantienes el signo original (ej: -3 y -4 da -7).<br><strong>2. Signos Diferentes:</strong> Restas el mayor menos el menor, y heredas el signo del que tenga más cantidad (ej: +8 y -10 da -2).";
+            }
+
+            return "¡Excelente pregunta! Puedes ingresar cualquier operación numérica con signos (por ejemplo, <code>-4 + (-2)</code>) y te la desglosaré con todo gusto, o puedes poner a prueba tus habilidades en nuestra pestaña de <strong>Juego</strong>.";
+        }
+
+        window.onload = function() {
+            startNewGameRound();
+            startGameLoop();
+        }
+    </script>
+</body>
+</html>
